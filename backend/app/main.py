@@ -14,7 +14,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import presets
+from . import motion_templates, presets
 from .providers import make_provider
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -72,6 +72,14 @@ def _worker() -> None:
                 w, h = presets.ASPECT_RATIOS_IMAGE[params["aspect"]]
                 out = OUT / f"{job_id}.png"
                 provider.text_to_image(params["full_prompt"], w, h, seed, out)
+            elif kind == "motion":
+                w, h = presets.ASPECT_RATIOS_MOTION[params["aspect"]]
+                out = OUT / f"{job_id}.mp4"
+                provider.motion_transfer(
+                    Path(params["video_path"]), [Path(p) for p in params["image_paths"]],
+                    params["full_prompt"], presets.NEGATIVE_PROMPT, w, h,
+                    params["seconds"], seed, params["control"], out,
+                )
             else:
                 w, h = presets.ASPECT_RATIOS_VIDEO[params["aspect"]]
                 out = OUT / f"{job_id}.mp4"
@@ -199,6 +207,58 @@ async def generate_video(
          "vfx": vfx_list, "mode": "i2v" if image_path else "t2v"},
         {"full_prompt": full, "aspect": aspect, "seconds": seconds,
          "seed": seed, "image_path": image_path},
+    )
+
+
+@app.get("/api/motion-templates")
+def motion_templates_list():
+    return motion_templates.TEMPLATES
+
+
+@app.post("/api/generate/motion")
+async def generate_motion(
+    prompt: str = Form(...),
+    aspect: str = Form("16:9"),
+    seconds: float = Form(4.0),
+    control: str = Form("pose"),
+    seed: int | None = Form(None),
+    video: UploadFile = File(...),
+    images: list[UploadFile] = File(...),
+):
+    if not hasattr(provider, "motion_transfer"):
+        raise HTTPException(501, "Motion transfer precisa do modo local com GPU (PROVIDER=local).")
+    if aspect not in presets.ASPECT_RATIOS_MOTION:
+        raise HTTPException(400, "Proporção inválida")
+    if control not in ("pose", "edges"):
+        raise HTTPException(400, "control deve ser 'pose' ou 'edges'")
+    seconds = max(1.0, min(seconds, 5.0))
+    if not images or len(images) > 3:
+        raise HTTPException(400, "Envie de 1 a 3 imagens de personagem")
+
+    vsuffix = Path(video.filename or "").suffix.lower()
+    if vsuffix not in {".mp4", ".mov", ".webm", ".mkv"}:
+        raise HTTPException(400, "Formato de vídeo não suportado")
+    vdata = await video.read()
+    if len(vdata) > 100 * 1024 * 1024:
+        raise HTTPException(413, "Vídeo maior que 100 MB")
+    vpath = UPLOADS / f"{uuid.uuid4().hex}{vsuffix}"
+    vpath.write_bytes(vdata)
+
+    ipaths: list[str] = []
+    for img in images:
+        suffix = Path(img.filename or "").suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+            raise HTTPException(400, "Formato de imagem não suportado")
+        dest = UPLOADS / f"{uuid.uuid4().hex}{suffix}"
+        dest.write_bytes(await img.read())
+        ipaths.append(str(dest))
+
+    full = motion_templates.resolve_refs(prompt)
+    return _enqueue(
+        "motion",
+        {"prompt": prompt, "aspect": aspect, "seconds": seconds, "control": control},
+        {"full_prompt": full, "aspect": aspect, "seconds": seconds, "seed": seed,
+         "control": control, "video_path": str(vpath), "image_paths": ipaths},
     )
 
 

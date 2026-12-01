@@ -24,6 +24,8 @@ Sem assinatura, sem créditos, sem enviar nada para serviço de terceiros (após
 | 18 efeitos VFX e 8 estilos | pronto, via prompt |
 | Personagens reutilizáveis (descrição + imagem de referência como 1º frame) | pronto |
 | Fila de jobs, galeria e histórico | pronto |
+| Motion transfer (vídeo de referência + imagens de personagem, via Wan 2.1 VACE 1.3B; controle por pose ou bordas) | pronto, **não testado**; exige GPU local (~12 GB+) |
+| 14 templates de motion transfer (dança, performance, ação, cinema, câmera, moda, pets) | pronto, textos próprios |
 | Lip-sync | **não implementado** (gancho em `providers.py`) |
 
 Limitações honestas: os presets de câmera são instruções de texto para modelos que não têm controle
@@ -95,3 +97,14 @@ e a Inference API tem cota e fila.
 
 Limites do plano gratuito: o serviço dorme após ~15 min sem uso (acorda em cerca de 1 min) e os arquivos gerados
 somem a cada reinício. Se o build reclamar de `npm`, defina também a variável `NODE_VERSION=22` no serviço.
+
+## Motion transfer
+
+Aba **Motion**: envie um vídeo com o movimento desejado e de 1 a 3 imagens de personagens. O app extrai a pose
+(ou as bordas) do vídeo, amostrando os quadros para manter o timing, e gera um novo vídeo com o seu personagem
+fazendo o mesmo movimento. Nos prompts, `@Video1` é o movimento e `@Image1`, `@Image2`… são os personagens.
+
+- Só funciona com `PROVIDER=local` (GPU). No Render/Hugging Face grátis a API responde 501.
+- Qualidade bem abaixo de serviços comerciais; ~5 s máx. a 480p. Pose pede `controlnet_aux` (baixa um modelo na 1ª vez).
+- Use apenas vídeos e imagens que você tem direito de usar. Inspirado no catálogo `harrisliu5525/motion-transfer-examples`
+  (que é só uma biblioteca de prompts); os templates daqui foram escritos do zero.

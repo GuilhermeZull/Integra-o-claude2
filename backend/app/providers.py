@@ -18,6 +18,7 @@ class LocalProvider:
         self._t2v = None
         self._i2v = None
         self._img = None
+        self._vace = None
 
     # ---- utilidades -----------------------------------------------------
     @staticmethod
@@ -46,7 +47,7 @@ class LocalProvider:
     ) -> Path:
         torch = self._torch()
         if self._img is None:
-            self._free("_t2v", "_i2v")
+            self._free("_vace", "_t2v", "_i2v")
             from diffusers import FluxPipeline
 
             pipe = FluxPipeline.from_pretrained(self.IMAGE_MODEL, torch_dtype=torch.bfloat16)
@@ -82,7 +83,7 @@ class LocalProvider:
     ) -> Path:
         torch = self._torch()
         if self._t2v is None:
-            self._free("_img", "_i2v")
+            self._free("_vace", "_img", "_i2v")
             from diffusers import LTXPipeline
 
             pipe = LTXPipeline.from_pretrained(self.VIDEO_MODEL, torch_dtype=torch.bfloat16)
@@ -115,7 +116,7 @@ class LocalProvider:
         from PIL import Image
 
         if self._i2v is None:
-            self._free("_img", "_t2v")
+            self._free("_vace", "_img", "_t2v")
             from diffusers import LTXImageToVideoPipeline
 
             pipe = LTXImageToVideoPipeline.from_pretrained(
@@ -142,6 +143,100 @@ class LocalProvider:
         from diffusers.utils import export_to_video
 
         export_to_video(frames, str(out), fps=24)
+        return out
+
+    # ---- motion transfer (Wan 2.1 VACE) ----------------------------------
+    VACE_MODEL = "Wan-AI/Wan2.1-VACE-1.3B-diffusers"
+
+    @staticmethod
+    def _control_frames(video_path: Path, width: int, height: int, n: int, control: str):
+        """Amostra n quadros do vídeo de referência (mantém o timing) e extrai pose ou bordas."""
+        import cv2
+        import numpy as np
+        from PIL import Image
+
+        cap = cv2.VideoCapture(str(video_path))
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if total <= 0:
+            raise ValueError("Não foi possível ler o vídeo de referência.")
+        frames = []
+        for i in np.linspace(0, total - 1, n).astype(int):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+            ok, bgr = cap.read()
+            if not ok:
+                bgr = frames[-1] if frames else None
+                if bgr is None:
+                    raise ValueError("Falha ao ler quadros do vídeo de referência.")
+                frames.append(bgr)
+                continue
+            frames.append(bgr)
+        cap.release()
+
+        out = []
+        detector = None
+        if control == "pose":
+            from controlnet_aux import OpenposeDetector
+
+            detector = OpenposeDetector.from_pretrained("lllyasviel/Annotators")
+        for bgr in frames:
+            rgb = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)).resize((width, height))
+            if detector is not None:
+                out.append(detector(rgb, hand_and_face=True).resize((width, height)))
+            else:  # bordas: mais simples, mas vaza a silhueta do original
+                edges = cv2.Canny(np.array(rgb), 100, 200)
+                out.append(Image.fromarray(edges).convert("RGB"))
+        return out
+
+    def motion_transfer(
+        self,
+        video_path: Path,
+        image_paths: list[Path],
+        prompt: str,
+        negative: str,
+        width: int,
+        height: int,
+        seconds: float,
+        seed: int | None,
+        control: str,
+        out: Path,
+    ) -> Path:
+        torch = self._torch()
+        from PIL import Image
+
+        if self._vace is None:
+            self._free("_img", "_t2v", "_i2v")
+            from diffusers import AutoencoderKLWan, WanVACEPipeline
+            from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler
+
+            vae = AutoencoderKLWan.from_pretrained(
+                self.VACE_MODEL, subfolder="vae", torch_dtype=torch.float32
+            )
+            pipe = WanVACEPipeline.from_pretrained(self.VACE_MODEL, vae=vae, torch_dtype=torch.bfloat16)
+            pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
+            pipe.enable_model_cpu_offload()
+            self._vace = pipe
+
+        fps = 16
+        n = max(17, min(int(round(seconds * fps / 4)) * 4 + 1, 81))  # Wan exige 4k+1
+        control_video = self._control_frames(video_path, width, height, n, control)
+        mask = [Image.new("L", (width, height), 255)] * n  # gera todos os quadros
+        refs = [Image.open(p).convert("RGB").resize((width, height)) for p in image_paths]
+        frames = self._vace(
+            video=control_video,
+            mask=mask,
+            reference_images=refs,
+            prompt=prompt,
+            negative_prompt=negative,
+            height=height,
+            width=width,
+            num_frames=n,
+            num_inference_steps=30,
+            guidance_scale=5.0,
+            generator=self._generator(seed),
+        ).frames[0]
+        from diffusers.utils import export_to_video
+
+        export_to_video(frames, str(out), fps=fps)
         return out
 
     # ---- lip-sync (ainda não implementado) ------------------------------

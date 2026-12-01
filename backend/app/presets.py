@@ -106,3 +106,13 @@ def build_prompt(
         if v in VFX_PRESETS:
             parts.append(VFX_PRESETS[v])
     return ", ".join(parts)
+
+
+# Wan 2.1 VACE trabalha em ~480p, múltiplos de 16
+ASPECT_RATIOS_MOTION: dict[str, tuple[int, int]] = {
+    "16:9": (832, 480),
+    "9:16": (480, 832),
+    "1:1": (624, 624),
+    "4:3": (640, 480),
+    "3:4": (480, 640),
+}

@@ -11,3 +11,5 @@ accelerate>=0.34
 sentencepiece
 protobuf
 imageio[ffmpeg]
+opencv-python-headless
+controlnet_aux
