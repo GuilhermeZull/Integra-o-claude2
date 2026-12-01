@@ -1,3 +1,13 @@
+---
+title: Higgs Free
+emoji: 🎬
+colorFrom: green
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Higgs Free
 
 Estúdio local de imagem e vídeo com IA, inspirado nas funções do Higgsfield, usando só modelos abertos.
@@ -62,3 +72,16 @@ Railway não tem GPU: use `PROVIDER=hf` (Hugging Face Inference API, plano gratu
 4. **web** (Root Directory `web`): variável `API_URL=http://<nome-do-servico-api>.railway.internal:8080`
    (ajuste a porta para a que a api mostrar em `PORT`). Gere um domínio público para este serviço.
 5. Faça o deploy dos dois. O site fica no domínio do serviço **web**.
+
+## Site gratuito (Hugging Face Spaces)
+
+O `Dockerfile` da raiz sobe site e API juntos, sem GPU, usando a Hugging Face Inference API.
+
+1. Crie uma conta em huggingface.co e um token de leitura em Settings → Access Tokens.
+2. New Space → SDK **Docker** → Blank → hardware **CPU basic (free)**.
+3. Em Settings → Variables and secrets, crie o secret `HF_TOKEN` com o seu token.
+4. Envie este repositório para o Space: `git remote add space https://huggingface.co/spaces/SEU_USUARIO/higgs-free && git push space main`
+5. Aguarde o build. O site abre em `https://SEU_USUARIO-higgs-free.hf.space`.
+
+Limites do plano gratuito: o Space dorme quando fica sem uso, os arquivos gerados somem se ele reiniciar,
+e a Inference API tem cota e fila.

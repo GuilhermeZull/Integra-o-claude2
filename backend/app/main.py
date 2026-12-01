@@ -265,3 +265,9 @@ def delete_character(cid: str):
         (UPLOADS / c["image"]).unlink(missing_ok=True)
     CHARS_FILE.write_text(json.dumps(chars, indent=2))
     return {"deleted": cid}
+
+
+# ---------------------------------------------------------- site estático (deploy)
+STATIC = Path(__file__).resolve().parent.parent / "static"
+if STATIC.exists():
+    app.mount("/", StaticFiles(directory=STATIC, html=True), name="web")
