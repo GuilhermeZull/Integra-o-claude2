@@ -1,0 +1,25 @@
+:root { --bg:#0b0b0f; --card:#15151c; --line:#262633; --fg:#ececf3; --mut:#8b8ba0; --acc:#c6ff3d; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
+.wrap { display:grid; grid-template-columns:380px 1fr; gap:20px; padding:20px; max-width:1400px; margin:0 auto; }
+@media (max-width:900px){ .wrap{ grid-template-columns:1fr; } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+h1 { margin:0 0 12px; font-size:20px; } h1 span { color:var(--acc); }
+label { display:block; margin:12px 0 4px; color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+textarea, select, input[type=text], input[type=number] { width:100%; background:#0f0f15; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; }
+textarea { min-height:90px; resize:vertical; }
+.tabs { display:flex; gap:6px; margin-bottom:8px; }
+.tab { flex:1; padding:8px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--mut); cursor:pointer; }
+.tab.on { background:var(--acc); color:#000; border-color:var(--acc); font-weight:600; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { padding:3px 9px; border-radius:99px; border:1px solid var(--line); background:transparent; color:var(--mut); cursor:pointer; font-size:12px; }
+.chip.on { border-color:var(--acc); color:var(--acc); }
+button.go { width:100%; margin-top:16px; padding:11px; border:0; border-radius:8px; background:var(--acc); color:#000; font-weight:700; cursor:pointer; }
+button.go:disabled { opacity:.5; cursor:wait; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+.job { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.job video, .job img { width:100%; display:block; background:#000; }
+.job .meta { padding:10px; font-size:12px; color:var(--mut); }
+.job .ph { height:150px; display:grid; place-items:center; color:var(--mut); }
+.err { color:#ff6b6b; } .small { font-size:12px; color:var(--mut); }
+.row { display:flex; gap:8px; } .row > * { flex:1; }

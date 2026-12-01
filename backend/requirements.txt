@@ -1,0 +1,13 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pydantic>=2.7
+pillow>=10.0
+# Modelos locais (GPU)
+torch>=2.3
+diffusers>=0.32
+transformers>=4.45
+accelerate>=0.34
+sentencepiece
+protobuf
+imageio[ffmpeg]
