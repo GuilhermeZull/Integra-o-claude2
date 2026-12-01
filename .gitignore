@@ -4,3 +4,5 @@ node_modules
 .next
 backend/data
 *.pyc
+backend/static
+web/out

@@ -85,3 +85,13 @@ O `Dockerfile` da raiz sobe site e API juntos, sem GPU, usando a Hugging Face In
 
 Limites do plano gratuito: o Space dorme quando fica sem uso, os arquivos gerados somem se ele reiniciar,
 e a Inference API tem cota e fila.
+
+## Site gratuito sem Docker (Render)
+
+1. Crie uma conta em render.com e um token de leitura em huggingface.co → Settings → Access Tokens.
+2. No Render: **New → Blueprint**, conecte este repositório do GitHub. O arquivo `render.yaml` configura tudo (plano free).
+3. Quando pedir, informe o valor de `HF_TOKEN` (seu token da Hugging Face).
+4. Aguarde o build. O site abre em `https://higgs-free.onrender.com` (ou o nome que o Render atribuir).
+
+Limites do plano gratuito: o serviço dorme após ~15 min sem uso (acorda em cerca de 1 min) e os arquivos gerados
+somem a cada reinício. Se o build reclamar de `npm`, defina também a variável `NODE_VERSION=22` no serviço.

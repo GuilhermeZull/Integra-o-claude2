@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: higgs-free
+    runtime: python
+    plan: free
+    buildCommand: >-
+      pip install -r backend/requirements-cloud.txt &&
+      cd web && npm install && STATIC_EXPORT=1 npm run build &&
+      mkdir -p ../backend/static && cp -r out/. ../backend/static/
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: PROVIDER
+        value: hf
+      - key: HF_TOKEN
+        sync: false
